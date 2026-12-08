@@ -65,11 +65,15 @@ powershell -NoProfile -Command "(Get-Content '%GF%.orig') -replace 'flutter\.min
 
 call flutter pub get || (echo [X] pub get failed & pause & exit /b 1)
 echo [*] Building universal APK (works on all phones) ...
-call flutter build apk --release
+call flutter build apk --release --config-only >nul 2>&1
+pushd android
+call gradlew.bat assembleRelease --init-script ..\nolint.gradle
+popd
 if errorlevel 1 (
   echo [!] Build with minSdk 21 failed - retrying with Flutter default minSdk ...
   copy /y "%GF%.orig" "%GF%" >nul
-  call flutter build apk --release || (echo [X] Build failed. Send me the red error lines. & pause & exit /b 1)
+  pushd android & call gradlew.bat assembleRelease --init-script ..\nolint.gradle & popd
+  if not exist "build\app\outputs\flutter-apk\app-release.apk" (echo [X] Build failed. Send me the red error lines. & pause & exit /b 1)
 )
 copy /y "build\app\outputs\flutter-apk\app-release.apk" "%~dp0NexMAC-v1.0.apk" >nul
 echo.

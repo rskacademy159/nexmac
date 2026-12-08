@@ -1,0 +1,6 @@
+// Disables the release "lint vital" checks that crash on some plugin sources
+allprojects {
+    tasks.configureEach { t ->
+        if (t.name.startsWith("lintVital")) { t.enabled = false }
+    }
+}
