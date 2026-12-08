@@ -169,12 +169,19 @@ class _RouterPageState extends State<RouterPage> {
     setState(() => _busy = true);
     int before = _devs.where((d) => !d.manual).length;
     final base = await _base();
-    for (final p in _info.devicePages) {
-      _say('Checking $p');
-      await _open('$base$p');
-      await _scan(quiet: true);
+    final paths = <String>{..._info.devicePages, ...vendors.values.expand((v) => v.devicePages)}
+        .where((p) => !p.contains('#')).toList();
+    _say('Reading device lists from router...');
+    await _scan(quiet: true); // current page
+    await _scan(quiet: true, code: fetchScanJs(paths.map((p) => '$base$p').toList()));
+    if (!_devs.any((d) => !d.manual)) {
+      for (final p in _info.devicePages) {
+        _say('Checking $p');
+        await _open('$base$p');
+        await _scan(quiet: true);
+      }
+      _open('$base/');
     }
-    await _scan(quiet: true);
     final n = _devs.where((d) => !d.manual).length - before;
     _say(n > 0 || _devs.any((d) => !d.manual)
         ? 'Found ${_devs.where((d) => !d.manual).length} device MAC(s). Tick devices to allow.'
@@ -182,8 +189,8 @@ class _RouterPageState extends State<RouterPage> {
     setState(() => _busy = false);
   }
 
-  Future<void> _scan({bool quiet = false}) async {
-    final r = await _js(scanJs, 'scan');
+  Future<void> _scan({bool quiet = false, String? code}) async {
+    final r = await _js(code ?? scanJs, 'scan', secs: code == null ? 6 : 20);
     final list = (r?['list'] as List?) ?? [];
     int added = 0;
     for (final e in list) {

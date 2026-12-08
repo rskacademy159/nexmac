@@ -28,11 +28,11 @@ jobs:
           build() { (cd android && chmod +x gradlew && ./gradlew assembleRelease --init-script ../nolint.gradle --stacktrace); }
           flutter build apk --release --config-only || true
           build || { cp "$GF.orig" "$GF"; build; }
-          cp build/app/outputs/flutter-apk/app-release.apk NexMAC-v1.1.apk || cp android/app/build/outputs/apk/release/app-release.apk NexMAC-v1.1.apk
+          cp build/app/outputs/flutter-apk/app-release.apk NexMAC-v1.2.apk || cp android/app/build/outputs/apk/release/app-release.apk NexMAC-v1.2.apk
       - uses: actions/upload-artifact@v4
-        with: { name: NexMAC-APK, path: NexMAC-v1.1.apk }
+        with: { name: NexMAC-APK, path: NexMAC-v1.2.apk }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
-          name: NexMAC v1.1 (build ${{ github.run_number }})
-          files: NexMAC-v1.1.apk
+          tag_name: v1.2.${{ github.run_number }}
+          name: NexMAC v1.2 (build ${{ github.run_number }})
+          files: NexMAC-v1.2.apk

@@ -20,9 +20,15 @@ const vendors = <Vendor, VendorInfo>{
   Vendor.auto: VendorInfo(Vendor.auto, 'Auto detect', 'admin', '', ':', [], []),
   Vendor.huawei: VendorInfo(Vendor.huawei, 'Huawei ONT', 'telecomadmin',
       'admintelecom', ':', [
+    '/html/bbsp/common/GetLanUserDevInfo.asp',
+    '/html/bbsp/common/getlanuserdevinfo.asp',
     '/html/bbsp/userdevinfo/userdevinfo.asp',
+    '/html/bbsp/common/lanuserinfo.asp',
     '/html/bbsp/dhcpinfo/dhcpinfo.asp',
     '/html/amp/wlaninfo/wlaninfo.asp',
+    '/html/amp/wlaninfo/getassociateddeviceinfo.asp',
+    '/html/amp/wlaninfo/wlanstationinfo.asp',
+    '/html/bbsp/arp/arp.asp',
   ], [
     '/html/bbsp/macfilter/macfilter.asp',
     '/html/bbsp/wlanmacfilter/wlanmacfilter.asp',

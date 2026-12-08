@@ -45,8 +45,7 @@ send({type:'check', pw: !!visiblePw(), url: location.href});
 })();
 ''';
 
-const String scanJs = '''
-(function(){ $_helpers
+const String _scanCore = '''
 var MACRE=/([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}/g;
 var IPRE=/\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b/;
 var found={};
@@ -70,6 +69,30 @@ function add(mac,ip,name,strong,ctx){
   if(k.b&&!o.band) o.band=k.b;
   found[mac]=o;
 }
+function parseRaw(h){
+  h=h.replace(/\\\\x3a/gi,':').replace(/\\\\x2e/gi,'.').replace(/\\\\x2d/gi,'-').replace(/\\\\x5f/gi,'_').replace(/\\\\x20/gi,' ');
+  var re=/\\(\\s*("(?:[^"\\\\]|\\\\.)*"(?:\\s*,\\s*"(?:[^"\\\\]|\\\\.)*")+)\\s*\\)/g, m;
+  while((m=re.exec(h))){
+    var args=(m[1].match(/"((?:[^"\\\\]|\\\\.)*)"/g)||[]).map(function(x){return x.slice(1,-1);});
+    var mac=null, ip='';
+    args.forEach(function(x){ if(!mac&&/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\$/.test(x)) mac=x; if(!ip&&/^(\\d{1,3}\\.){3}\\d{1,3}\$/.test(x)) ip=x; });
+    if(!mac) continue;
+    var names=args.filter(function(x){ return x!=mac&&x!=ip&&/[a-z]/i.test(x)&&x.length>1&&x.length<40&&!/^(ipv4|ipv6|dhcp|static|online|offline|lan\\d*|ssid\\d*|eth\\d*|wifi|wlan|wired|wireless|ethernet|active|inactive|unknown|--+|null|none|pc|phone|stb|camera|other)\$/i.test(x)&&!/\\d+:\\d+/.test(x)&&!/internetgateway|landevice|wlanconfiguration/i.test(x); });
+    add(mac, ip, names.length?names[names.length-1]:'', true, args.join(' '));
+  }
+  var mm; MACRE.lastIndex=0;
+  while((mm=MACRE.exec(h))){
+    var seg=h.substring(Math.max(0,mm.index-150), mm.index+150);
+    var ipm=seg.match(IPRE);
+    var near=h.substring(Math.max(0,mm.index-80), mm.index+120).replace(/<[^>]*>/g,' ');
+    add(mm[0], ipm?ipm[0]:'', '', false, near);
+  }
+}
+function finish(){ var list=[]; for(var k in found) list.push(found[k]); send({type:'scan', list:list, url:location.href}); }
+''';
+
+const String scanJs = '''
+(function(){ $_helpers $_scanCore
 docs().forEach(function(d){
   d.querySelectorAll('tr,li').forEach(function(r){
     var t=r.innerText||''; if(t.length>400) return;
@@ -79,18 +102,23 @@ docs().forEach(function(d){
       .filter(function(s){return s.length>1&&s.length<40&&!/^[\\d\\s.:-]+\$/.test(s)&&!/online|offline|wired|wireless|ethernet|^lan|^eth|wlan|ssid|^2\\.4g|^5g|connected|dhcp|static|delete|edit|block|kbps|mbps|dbm|day|hour|min/i.test(s);})[0]||'';
     add(m[0], ipm?ipm[0]:'', name, true, t);
   });
-  var h=d.documentElement?d.documentElement.innerHTML:'';
-  h=h.replace(/\\\\x3a/gi,':').replace(/\\\\x2e/gi,'.').replace(/\\\\x2d/gi,'-');
-  var mm; MACRE.lastIndex=0;
-  while((mm=MACRE.exec(h))){
-    var seg=h.substring(Math.max(0,mm.index-150), mm.index+150);
-    var ipm=seg.match(IPRE);
-    var near=h.substring(Math.max(0,mm.index-80), mm.index+120).replace(/<[^>]*>/g,' ');
-    add(mm[0], ipm?ipm[0]:'', '', false, near);
-  }
+  parseRaw(d.documentElement?d.documentElement.innerHTML:'');
 });
-var list=[]; for(var k in found) list.push(found[k]);
-send({type:'scan', list:list, url:location.href});
+finish();
+})();
+''';
+
+/// Fetches router data pages in the background (same session cookies) and
+/// pulls MACs out of their HTML/JS data, without leaving the current page.
+String fetchScanJs(List<String> paths) => '''
+(function(){ $_helpers $_scanCore
+var P=${jsonEncode(paths)};
+Promise.all(P.map(function(p){ return fetch(p,{credentials:'include'}).then(function(r){ return r.ok?r.text():''; }).catch(function(){ return ''; }); }))
+.then(function(arr){
+  arr.forEach(function(h,i){ PAGEWIFI=/wlan|wifi|assoc|station/i.test(P[i]); if(h&&!/txt_Password|type=.password/i.test(h)) parseRaw(h); });
+  docs().forEach(function(d){ parseRaw(d.documentElement?d.documentElement.innerHTML:''); });
+  finish();
+});
 })();
 ''';
 

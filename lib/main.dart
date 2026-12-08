@@ -212,7 +212,7 @@ void showAbout(BuildContext context) {
   showAboutDialog(
     context: context,
     applicationName: 'NexMAC',
-    applicationVersion: '1.1.0',
+    applicationVersion: '1.2.0',
     applicationLegalese: 'Developed by WSNex',
     applicationIcon: Image.asset('assets/logo.png', width: 56, height: 56),
     children: const [Padding(padding: EdgeInsets.only(top: 8),
