@@ -50,12 +50,24 @@ const String scanJs = '''
 var MACRE=/([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}/g;
 var IPRE=/\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b/;
 var found={};
-function add(mac,ip,name,strong){
+var PAGEWIFI=/wlan|wireless|wifi|wi-fi|station|assoc/i.test(location.href);
+function conn(t){
+  var c=''; var b='';
+  if(/ssid|wlan|wi-?fi|wireless|802\\.11|2\\.4\\s*g|5\\s*g(hz)?\\b|5\\.8g|rssi|dbm/i.test(t)) c='wifi';
+  else if(/ethernet|wired|\\beth\\s*\\d?\\b|\\blan\\s*\\d\\b|lan\\s*port|\\bge\\d|\\bfe\\d|\\bport\\s*\\d/i.test(t)) c='eth';
+  if(c=='wifi'){ if(/5\\s*g(hz)?\\b|5\\.8g|ssid\\s*[5-8]\\b/i.test(t)) b='5G'; else if(/2\\.4|ssid\\s*[1-4]\\b/i.test(t)) b='2.4G'; }
+  return {c:c,b:b};
+}
+function add(mac,ip,name,strong,ctx){
   mac=mac.toUpperCase().replace(/-/g,':');
   if(mac=='00:00:00:00:00:00'||mac=='FF:FF:FF:FF:FF:FF') return;
-  var o=found[mac]||{mac:mac,ip:'',name:''};
+  var o=found[mac]||{mac:mac,ip:'',name:'',conn:'',band:''};
   if(ip&&(!o.ip||strong)) o.ip=ip;
   if(name&&!o.name) o.name=name;
+  var k=conn(ctx||'');
+  if(!k.c&&PAGEWIFI&&strong) k.c='wifi';
+  if(k.c&&(!o.conn||strong)) o.conn=k.c;
+  if(k.b&&!o.band) o.band=k.b;
   found[mac]=o;
 }
 docs().forEach(function(d){
@@ -64,8 +76,8 @@ docs().forEach(function(d){
     var m=t.match(MACRE); if(!m||m.length!=1) return;
     var ipm=t.match(IPRE);
     var name=t.replace(MACRE,' ').replace(IPRE,' ').split(/[\\t\\n|]+/).map(function(s){return s.trim();})
-      .filter(function(s){return s.length>1&&s.length<40&&!/^[\\d\\s.:-]+\$/.test(s)&&!/online|offline|wired|wireless|^lan|wlan|ssid|connected|dhcp|static|delete|edit|block|kbps|mbps|dbm|day|hour|min/i.test(s);})[0]||'';
-    add(m[0], ipm?ipm[0]:'', name, true);
+      .filter(function(s){return s.length>1&&s.length<40&&!/^[\\d\\s.:-]+\$/.test(s)&&!/online|offline|wired|wireless|ethernet|^lan|^eth|wlan|ssid|^2\\.4g|^5g|connected|dhcp|static|delete|edit|block|kbps|mbps|dbm|day|hour|min/i.test(s);})[0]||'';
+    add(m[0], ipm?ipm[0]:'', name, true, t);
   });
   var h=d.documentElement?d.documentElement.innerHTML:'';
   h=h.replace(/\\\\x3a/gi,':').replace(/\\\\x2e/gi,'.').replace(/\\\\x2d/gi,'-');
@@ -73,7 +85,8 @@ docs().forEach(function(d){
   while((mm=MACRE.exec(h))){
     var seg=h.substring(Math.max(0,mm.index-150), mm.index+150);
     var ipm=seg.match(IPRE);
-    add(mm[0], ipm?ipm[0]:'', '', false);
+    var near=h.substring(Math.max(0,mm.index-80), mm.index+120).replace(/<[^>]*>/g,' ');
+    add(mm[0], ipm?ipm[0]:'', '', false, near);
   }
 });
 var list=[]; for(var k in found) list.push(found[k]);

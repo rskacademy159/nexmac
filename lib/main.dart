@@ -144,7 +144,14 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('NexMAC', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.5, color: kCyan)),
+        title: Row(children: [
+          Image.asset('assets/logo.png', width: 34, height: 34),
+          const SizedBox(width: 10),
+          const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('NexMAC', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.5, color: kCyan, fontSize: 19)),
+            Text('by WSNex', style: TextStyle(fontSize: 10, color: kText2, letterSpacing: 1)),
+          ]),
+        ]),
         actions: [IconButton(icon: const Icon(Icons.info_outline), onPressed: () => showAbout(context))],
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), children: [
@@ -152,7 +159,7 @@ class _HomePageState extends State<HomePage> {
           const Text('THIS PHONE', style: TextStyle(fontSize: 11, color: kText2, letterSpacing: 1.2)),
           const SizedBox(height: 2),
           Text('IP: $_phoneIp', style: const TextStyle(fontSize: 15)),
-          const Text('Your real WiFi MAC is shown after login (read from the router).',
+          const Text('After login you will see every device: WiFi (2.4G/5G) and Ethernet (LAN cable), with MAC, IP and type.',
               style: TextStyle(fontSize: 11, color: kText2)),
         ])),
         const SizedBox(height: 8),
@@ -205,8 +212,9 @@ void showAbout(BuildContext context) {
   showAboutDialog(
     context: context,
     applicationName: 'NexMAC',
-    applicationVersion: '1.0.0',
+    applicationVersion: '1.1.0',
     applicationLegalese: 'Developed by WSNex',
+    applicationIcon: Image.asset('assets/logo.png', width: 56, height: 56),
     children: const [Padding(padding: EdgeInsets.only(top: 8),
         child: Text('WiFi MAC whitelist manager for Huawei, ZTE, TP-Link and Tenda devices.'))],
   );

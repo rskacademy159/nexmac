@@ -14,9 +14,34 @@ class Dev {
   final String mac;
   String ip;
   String name;
+  String conn; // 'wifi' | 'eth' | ''
+  String band; // '2.4G' | '5G' | ''
   bool manual;
   bool selected;
-  Dev(this.mac, {this.ip = '', this.name = '', this.manual = false, this.selected = false});
+  Dev(this.mac, {this.ip = '', this.name = '', this.conn = '', this.band = '',
+      this.manual = false, this.selected = false});
+
+  /// Locally-administered (random/private) MAC — Android 10+/iOS phones use these on WiFi.
+  bool get privateMac => '26AE'.contains(mac[1]);
+
+  (String, IconData) get kind {
+    final n = name.toLowerCase();
+    if (RegExp(r'iphone|ipad|ios').hasMatch(n)) return ('iPhone/iPad', Icons.phone_iphone);
+    if (RegExp(r'android|redmi|xiaomi|poco|galaxy|samsung|sm-|oppo|vivo|realme|infinix|tecno|itel|huawei|honor|nokia|pixel|oneplus|moto|phone').hasMatch(n)) {
+      return ('Android', Icons.phone_android);
+    }
+    if (RegExp(r'desktop-|laptop-|^pc|-pc|windows|win-|macbook|imac|thinkpad|dell|hp-|lenovo|asus|acer').hasMatch(n)) {
+      return ('PC/Laptop', Icons.computer);
+    }
+    if (RegExp(r'tv|chromecast|firestick|roku|box|lg-|sony').hasMatch(n)) return ('TV/Box', Icons.tv);
+    if (RegExp(r'router|tp-link|tplink|tenda|zte|ont|onu|ap-|repeater|extender|mercusys|dlink').hasMatch(n)) {
+      return ('Router/AP', Icons.router);
+    }
+    if (RegExp(r'cam|ipc|dvr|nvr|hikvision|dahua|ezviz|imou').hasMatch(n)) return ('Camera', Icons.videocam);
+    if (RegExp(r'printer|epson|canon|brother').hasMatch(n)) return ('Printer', Icons.print);
+    if (privateMac) return ('Phone (private MAC)', Icons.smartphone);
+    return ('Device', Icons.devices_other);
+  }
   Map<String, dynamic> toJson() => {'mac': mac, 'name': name};
 }
 
@@ -38,6 +63,7 @@ class _RouterPageState extends State<RouterPage> {
   String? _msgType;
   bool _started = false, _busy = false;
   int _tab = 0;
+  String _filter = 'all';
   int _progress = 0;
   String _status = 'Opening router...';
   String _url = '';
@@ -165,12 +191,15 @@ class _RouterPageState extends State<RouterPage> {
       if (mac == null) continue;
       final ex = _devs.where((d) => d.mac == mac);
       if (ex.isEmpty) {
-        _devs.add(Dev(mac, ip: '${e['ip'] ?? ''}', name: '${e['name'] ?? ''}'));
+        _devs.add(Dev(mac, ip: '${e['ip'] ?? ''}', name: '${e['name'] ?? ''}',
+            conn: '${e['conn'] ?? ''}', band: '${e['band'] ?? ''}'));
         added++;
       } else {
         final d = ex.first;
         if (d.ip.isEmpty) d.ip = '${e['ip'] ?? ''}';
         if (d.name.isEmpty) d.name = '${e['name'] ?? ''}';
+        if (d.conn.isEmpty) d.conn = '${e['conn'] ?? ''}';
+        if (d.band.isEmpty) d.band = '${e['band'] ?? ''}';
       }
     }
     _sortDevs();
@@ -183,6 +212,8 @@ class _RouterPageState extends State<RouterPage> {
   void _sortDevs() {
     _devs.sort((a, b) {
       if (_isPhone(a) != _isPhone(b)) return _isPhone(a) ? -1 : 1;
+      int r(Dev d) => d.conn == 'eth' ? 0 : d.conn == 'wifi' ? 1 : 2;
+      if (r(a) != r(b)) return r(a) - r(b);
       if (a.ip.isEmpty != b.ip.isEmpty) return a.ip.isEmpty ? 1 : -1;
       return a.mac.compareTo(b.mac);
     });
@@ -332,9 +363,13 @@ class _RouterPageState extends State<RouterPage> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        title: Row(children: [
+          Image.asset('assets/logo.png', width: 30, height: 30),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_info.id == Vendor.auto ? 'Router' : _info.name, style: const TextStyle(fontSize: 16)),
           Text(widget.host, style: const TextStyle(fontSize: 11, color: kText2)),
+        ]),
         ]),
         bottom: PreferredSize(preferredSize: const Size.fromHeight(2), child: _busy || _progress < 100
             ? LinearProgressIndicator(minHeight: 2, value: _busy ? null : _progress / 100)
@@ -378,25 +413,64 @@ class _RouterPageState extends State<RouterPage> {
         Expanded(child: OutlinedButton.icon(onPressed: _addManual,
             icon: const Icon(Icons.add, size: 16), label: const Text('Add MAC', style: TextStyle(fontSize: 12)))),
       ])),
-      if (_devs.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
+      if (_devs.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(10, 2, 6, 0),
         child: Row(children: [
-          Text('${_devs.length} devices', style: const TextStyle(fontSize: 11, color: kText2)),
+          _chip('all', 'All', _devs.length, Icons.apps),
+          _chip('wifi', 'WiFi', _devs.where((d) => d.conn == 'wifi').length, Icons.wifi),
+          _chip('eth', 'Ethernet', _devs.where((d) => d.conn == 'eth').length, Icons.settings_ethernet),
           const Spacer(),
-          TextButton(style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-              onPressed: () => setState(() { final all = _devs.every((d) => d.selected); for (final d in _devs) { d.selected = !all; } }),
+          TextButton(style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
+              onPressed: () => setState(() { final v = _shown; final all = v.every((d) => d.selected); for (final d in v) { d.selected = !all; } }),
               child: const Text('Select all', style: TextStyle(fontSize: 12))),
         ])),
       Expanded(child: _devs.isEmpty
           ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text(
               'No devices yet.\nWait for login, tap Find, or add a MAC manually.',
               textAlign: TextAlign.center, style: TextStyle(color: kText2))))
-          : ListView.separated(
+          : ListView(
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 80),
-              itemCount: _devs.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 4),
-              itemBuilder: (_, i) => _devTile(_devs[i]),
+              children: _grouped(),
             )),
     ]);
+  }
+
+  List<Dev> get _shown => _devs.where((d) => _filter == 'all' || d.conn == _filter).toList();
+
+  Widget _chip(String id, String label, int n, IconData ic) {
+    final on = _filter == id;
+    return Padding(padding: const EdgeInsets.only(right: 6), child: InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => setState(() => _filter = id),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: on ? kCyan.withOpacity(0.18) : kCard,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: on ? kCyan : const Color(0xFF1E2A44))),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(ic, size: 13, color: on ? kCyan : kText2),
+          const SizedBox(width: 4),
+          Text('$label $n', style: TextStyle(fontSize: 11, color: on ? kCyan : kText2)),
+        ]),
+      )));
+  }
+
+  List<Widget> _grouped() {
+    final out = <Widget>[];
+    for (final g in const [('eth', 'ETHERNET (LAN CABLE)', Icons.settings_ethernet),
+        ('wifi', 'WIFI', Icons.wifi), ('', 'UNKNOWN CONNECTION / MANUAL', Icons.help_outline)]) {
+      final list = _shown.where((d) => d.conn == g.$1).toList();
+      if (list.isEmpty) continue;
+      out.add(Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 3), child: Row(children: [
+        Icon(g.$3, size: 13, color: kText2),
+        const SizedBox(width: 5),
+        Text('${g.$2}  •  ${list.length}', style: const TextStyle(fontSize: 10.5, color: kText2, letterSpacing: 1.1)),
+      ])));
+      for (final d in list) {
+        out.add(Padding(padding: const EdgeInsets.only(bottom: 4), child: _devTile(d)));
+      }
+    }
+    return out;
   }
 
   Widget _devTile(Dev d) {
@@ -411,14 +485,18 @@ class _RouterPageState extends State<RouterPage> {
         child: Padding(padding: const EdgeInsets.fromLTRB(2, 4, 4, 4), child: Row(children: [
           Checkbox(value: d.selected, visualDensity: VisualDensity.compact,
               onChanged: (v) => setState(() => d.selected = v ?? false)),
+          Container(width: 32, height: 32, margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(color: kCyan.withOpacity(0.10), borderRadius: BorderRadius.circular(8)),
+            child: Icon(d.kind.$2, size: 18, color: phone ? kCyan : const Color(0xFFB8C7DD))),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Text(d.mac, style: const TextStyle(fontFamily: 'monospace', fontSize: 14, fontWeight: FontWeight.w600)),
               if (phone) _badge('THIS PHONE', kCyan),
+              if (d.conn == 'wifi') _badge(d.band.isEmpty ? 'WIFI' : 'WIFI ${d.band}', const Color(0xFF34D399)),
+              if (d.conn == 'eth') _badge('LAN', const Color(0xFFFBBF24)),
               if (d.manual) _badge('MANUAL', kViolet),
             ]),
-            Text([if (d.name.isNotEmpty) d.name, if (d.ip.isNotEmpty) d.ip].join('  •  ').isEmpty
-                ? '—' : [if (d.name.isNotEmpty) d.name, if (d.ip.isNotEmpty) d.ip].join('  •  '),
+            Text([if (d.name.isNotEmpty) d.name, d.kind.$1, if (d.ip.isNotEmpty) d.ip].join('  •  '),
                 style: const TextStyle(fontSize: 11, color: kText2), overflow: TextOverflow.ellipsis),
           ])),
           if (d.manual) IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.delete_outline, size: 18),
